@@ -252,6 +252,8 @@ function preloadImgs(c) {
   (c.scenes || []).forEach((s, i) => {
     s.img = `https://image.pollinations.ai/prompt/${encodeURIComponent("funny colourful cartoon illustration, no text: " + s.line)}?width=1280&height=720&nologo=true&seed=${Date.now() % 9999 + i}`;
     new Image().src = s.img;
+    // ElevenLabs narration, fetched in parallel; falls back to browser voice
+    s.audio = call("narrate", { room_id: S.room.id, text: s.line }).then((r) => (r?.audio ? `data:audio/mpeg;base64,${r.audio}` : null)).catch(() => null);
   });
 }
 
@@ -266,7 +268,9 @@ async function playComic(c) {
     $("comic").style.animation = "none"; void $("comic").offsetWidth; $("comic").style.animation = "kenburns 9s ease-out forwards";
     const sc = $("scene"); sc.style.animation = "none"; void sc.offsetWidth; sc.style.animation = "";
     $("cemoji").textContent = s.emoji; $("cline").textContent = s.line;
-    await say(s.line);
+    const src = await Promise.race([s.audio, new Promise((r) => setTimeout(() => r(null), 4000))]);
+    if (src) await new Promise((res) => { const a = new Audio(src); a.onended = a.onerror = res; a.play().catch(res); setTimeout(res, 15000); });
+    else await say(s.line);
     await new Promise((r) => setTimeout(r, 600));
   }
 }

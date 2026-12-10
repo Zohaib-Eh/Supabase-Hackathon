@@ -1,4 +1,5 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 import { CUTOFF, FUSE_MS, MIN_PLAYERS, firstWord, nextAlive, stageFor } from "./logic.ts";
 
 const cors = {
@@ -152,6 +153,20 @@ Deno.serve(async (req) => {
       return json(JSON.parse((await r.json()).choices[0].message.content));
     } catch (_) {
       return json({ title: "The Story", scenes: [{ emoji: "📜✨", bg: "#221a36", line: story }] });
+    }
+  }
+
+  if (action === "narrate") {
+    try {
+      const r = await timed("https://api.elevenlabs.io/v1/text-to-speech/JBFqnCBsd6RMkjVDRZzb?output_format=mp3_44100_64", {
+        method: "POST",
+        headers: { "xi-api-key": Deno.env.get("ELEVENLABS_API_KEY")!, "Content-Type": "application/json" },
+        body: JSON.stringify({ text: String(body.text).slice(0, 300), model_id: "eleven_flash_v2_5" }),
+      }, 10000);
+      if (!r.ok) return json({ error: r.status });
+      return json({ audio: encodeBase64(new Uint8Array(await r.arrayBuffer())) });
+    } catch (e) {
+      return json({ error: String(e) });
     }
   }
 
