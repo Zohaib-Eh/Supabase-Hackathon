@@ -8,76 +8,18 @@
 <meta property="og:title" content="Tick Tock Talk">
 <meta property="og:description" content="Pass the bomb, add one word to the story. Last one standing wins.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💣</text></svg>">
+<meta name="theme-color" content="#141414">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
-<style>
-  /* party-stage skin */
-  #story { border: 3px solid var(--ink); box-shadow: 0 8px 0 var(--ink); background: var(--fg) !important; color: var(--ink); }
-  #story .w { text-shadow: 1.5px 1.5px 0 var(--ink); }
-  #q { background: var(--pink); color: var(--fg); border: 3px solid var(--ink); border-radius: 20px; padding: 16px 20px; box-shadow: 0 8px 0 var(--ink); text-shadow: 2px 2px 0 var(--ink); }
-  #q:empty { display: none; }
-  .seat .dot { border: 3px solid var(--ink); box-shadow: 0 5px 0 var(--ink); }
-  #circle::before { content: ""; position: absolute; inset: 8%; border-radius: 50%; border: 4px dashed rgba(185,169,232,.25); }
-  #code, #nope div, #boom div, #typing { font-family: "Bungee", sans-serif; font-weight: 400; }
-  #code { color: var(--spark); text-shadow: 4px 4px 0 var(--ink); }
-  #qr { border: 3px solid var(--ink); box-shadow: 0 8px 0 var(--ink); }
-  #typing { color: var(--spark); text-shadow: 3px 3px 0 var(--ink); }
-  #holdername { text-shadow: 2px 2px 0 var(--ink); }
-  #intro p { color: var(--fg); }
-  body { overflow: hidden; }
-  #intro { height: 100%; display: grid; place-items: center; text-align: center; padding: 16px; }
-  #intro p { max-width: 560px; font-size: 20px; }
-  #game { display: none; height: 100%; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; padding: 24px; }
-  #left { position: relative; }
-  #circle { position: relative; width: min(44vw, 80vh); aspect-ratio: 1; margin: auto; }
-  .seat { position: absolute; transform: translate(-50%, -50%); text-align: center; font-weight: 800; font-size: clamp(14px, 1.6vw, 22px); transition: .3s; }
-  .seat .dot { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 6px; display: grid; place-items: center; font-size: 28px; color: #14101f; }
-  .seat.dead { opacity: .25; filter: grayscale(1); }
-  .seat.off .dot { outline: 3px dashed var(--muted); }
-  #bomb { position: absolute; font-size: 72px; transform: translate(-50%, -50%); transition: left .45s cubic-bezier(.5,1.6,.5,1), top .45s cubic-bezier(.5,1.6,.5,1); pointer-events: none; }
-  #fuse { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; }
-  #fuseline { width: 180px; height: 10px; border-radius: 6px; background: #3a2f57; margin: 0 auto; position: relative; overflow: visible; }
-  #spark { position: absolute; top: 50%; width: 22px; height: 22px; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(#fff, #ffd60a 40%, #ff5d2e 70%, transparent); transition: left 1s linear; }
-  .s2 #fuseline { background: #ff9e3d; box-shadow: 0 0 20px #ff9e3d; }
-  .s3 #fuseline { background: #ff2e2e; box-shadow: 0 0 40px #ff2e2e; }
-  #holdername { font-size: 26px; font-weight: 900; margin-top: 14px; }
-  #typing { font-size: clamp(28px, 4vw, 56px); font-weight: 900; min-height: 1.2em; color: #ffd60a; letter-spacing: 2px; }
-  #right { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
-  #q { font-size: clamp(22px, 2.6vw, 38px); font-weight: 900; line-height: 1.15; }
-  #story { flex: 1; overflow: auto; background: var(--card); border-radius: 20px; padding: 20px; font-size: clamp(22px, 2.4vw, 36px); line-height: 1.5; font-weight: 700; }
-  #story .last { text-decoration: line-through wavy; opacity: .75; }
-  #story .w { animation: pop .3s; display: inline-block; margin-right: .3em; }
-  @keyframes pop { from { transform: scale(2); opacity: 0 } }
-  #lobby { display: flex; gap: 32px; align-items: center; }
-  #qr { background: #fff; padding: 10px; border-radius: 16px; width: 200px; }
-  #code { font-size: 72px; font-weight: 900; letter-spacing: 8px; color: var(--hot); }
-  #nope { position: fixed; inset: 0; display: none; place-items: center; pointer-events: none; z-index: 5; }
-  #nope div { font-size: 22vw; font-weight: 900; color: #ff2e2e; border: 1.5vw solid #ff2e2e; padding: 0 4vw; border-radius: 3vw; transform: rotate(-14deg); animation: stamp .35s ease-out; background: rgba(20,16,31,.6); }
-  @keyframes stamp { from { transform: rotate(-14deg) scale(3); opacity: 0 } }
-  #boom { position: fixed; inset: 0; display: none; place-items: center; z-index: 6; background: radial-gradient(circle, #fff 0%, #ffd60a 20%, #ff5d2e 45%, rgba(20,16,31,.95) 75%); animation: flash 1.4s ease-out forwards; text-align: center; }
-  #boom div { font-size: 14vw; font-weight: 900; color: #14101f; }
-  #boom p { font-size: 4vw; font-weight: 900; color: #fff; margin: 0; }
-  @keyframes flash { 0% { opacity: 1; transform: scale(.2) } 15% { transform: scale(1.1) } 70% { opacity: 1 } 100% { opacity: 0; transform: scale(1) } }
-  #over { display: none; text-align: center; }
-  #comic { position: fixed; inset: 0; display: none; place-items: center; z-index: 7; text-align: center; padding: 16px; transition: background .8s; }
-  #comic h2 { position: absolute; top: 4vh; left: 0; right: 0; margin: 0; font-size: clamp(24px, 4vw, 56px); font-weight: 900; color: #ffd60a; }
-  #cemoji { font-size: clamp(90px, 18vw, 260px); animation: bounce 1s ease-in-out infinite alternate; }
-  #cline { font-size: clamp(22px, 3.4vw, 52px); font-weight: 900; max-width: 1100px; margin: 3vh auto 0; animation: pop .5s; }
-  #comic .scene { animation: slidein .6s cubic-bezier(.3,1.4,.5,1); }
-  @keyframes bounce { from { transform: translateY(0) rotate(-4deg) } to { transform: translateY(-24px) rotate(4deg) } }
-  @keyframes slidein { from { transform: translateX(60vw) rotate(10deg); opacity: 0 } }
-  @keyframes kenburns { from { background-size: 100% auto, 100% auto } to { background-size: 100% auto, 125% auto } }
-  #cline { text-shadow: 0 3px 12px #000; }
-  #comic button { position: absolute; bottom: 4vh; right: 4vw; background: #3a2f57; }
-  @media (max-width: 800px) { #game { grid-template-columns: 1fr; overflow: auto; } body { overflow: auto; } #circle { width: 90vw; } }
-</style>
 </head>
-<body>
+<body class="screen">
 <div id="intro">
-  <div>
-    <div class="logo">Tick Tock <span>Talk</span> 💣</div>
-    <p class="muted">Put this on the big screen. Everyone joins from their phone, then passes the bomb, adding one word at a time to a story. Nonsense gets a NOPE. If the fuse runs out, you're out.</p>
+  <div class="billboard">
+    <p class="kicker">A party game</p>
+    <div class="logo">Tick Tock <span>Talk</span></div>
+    <p>Put this on the big screen. Everyone joins from their phone, then passes the bomb, adding one word at a time to a story. Nonsense gets a NOPE. If the fuse runs out, you're out.</p>
     <button id="host">Host a game on this screen</button>
   </div>
 </div>
@@ -90,10 +32,17 @@
     <div class="logo">Tick Tock <span>Talk</span></div>
     <div id="lobby">
       <img id="qr" alt="QR code to join">
-      <div><div class="muted">Scan or go to</div><div id="joinurl" style="font-weight:800"></div><div class="muted">code</div><div id="code"></div><div class="muted" id="lobbyhint">Waiting for players… host starts from their phone</div></div>
+      <div class="join-copy">
+        <p class="kicker">Scan to join</p>
+        <div id="joinurl"></div>
+        <p class="kicker accent">Room code</p>
+        <div id="code"></div>
+        <div class="muted" id="lobbyhint">Waiting for players… host starts from their phone</div>
+      </div>
     </div>
     <div id="q"></div>
     <div id="over"><div class="logo">🏆 <span id="winner"></span> wins!</div></div>
+    <p class="kicker" id="storykicker">The story</p>
     <div id="story"></div>
   </div>
 </div>
