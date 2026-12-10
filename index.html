@@ -155,6 +155,7 @@ async function start(room_id) {
     render();
   }).subscribe();
   await refresh();
+  if (S.room?.status === "over") replay(); // watching a finished room: play its finale
   setInterval(async () => {
     if (S.room?.status !== "playing") return;
     const r = await call("tick", { room_id, typed });
