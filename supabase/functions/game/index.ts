@@ -155,6 +155,41 @@ Deno.serve(async (req) => {
     }
   }
 
+  // Lightricks LTX video: async job, client polls video_status.
+  if (action === "video_start") {
+    const key = Deno.env.get("LTX_API_KEY");
+    if (!key) return json({ error: "no LTX key" });
+    try {
+      const r = await timed("https://api.ltx.io/v2/text-to-video", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": `ttt-${room.id}-${Date.now() >> 16}` },
+        body: JSON.stringify({
+          prompt: String(body.prompt).slice(0, 1500),
+          model: "ltx-2-3-fast",
+          duration: 6,
+          resolution: "1280x720",
+          generate_audio: true,
+        }),
+      }, 10000);
+      const j = await r.json();
+      return j.id ? json({ id: j.id }) : json({ error: JSON.stringify(j).slice(0, 300) });
+    } catch (e) {
+      return json({ error: String(e) });
+    }
+  }
+
+  if (action === "video_status") {
+    try {
+      const r = await timed(`https://api.ltx.io/v2/text-to-video/${encodeURIComponent(body.id)}`, {
+        headers: { Authorization: `Bearer ${Deno.env.get("LTX_API_KEY")}` },
+      });
+      const j = await r.json();
+      return json({ status: j.status, url: j.result?.video_url ?? null, error: j.error?.message ?? null });
+    } catch (e) {
+      return json({ status: "failed", error: String(e) });
+    }
+  }
+
   if (action === "tick") {
     if (room.status !== "playing") return json({ stage: 0 });
     const stage = stageFor(await fuseLeft(room.id), FUSE_MS);
