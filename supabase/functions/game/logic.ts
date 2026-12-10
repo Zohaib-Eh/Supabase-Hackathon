@@ -1,5 +1,5 @@
 export const FUSE_MS = 10000;
-export const CUTOFF = 0.5;
+export const CUTOFF = 0.2; // gibberish ~0.01, silly-but-real ~0.5
 export const MIN_PLAYERS = 3;
 
 type Seat = { id: string; seat: number; alive: boolean };
