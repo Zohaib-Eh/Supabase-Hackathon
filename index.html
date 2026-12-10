@@ -52,6 +52,8 @@
   #comic .scene { animation: slidein .6s cubic-bezier(.3,1.4,.5,1); }
   @keyframes bounce { from { transform: translateY(0) rotate(-4deg) } to { transform: translateY(-24px) rotate(4deg) } }
   @keyframes slidein { from { transform: translateX(60vw) rotate(10deg); opacity: 0 } }
+  @keyframes kenburns { from { background-size: 100% auto, 100% auto } to { background-size: 100% auto, 125% auto } }
+  #cline { text-shadow: 0 3px 12px #000; }
   #comic button { position: absolute; bottom: 4vh; right: 4vw; background: #3a2f57; }
   @media (max-width: 800px) { #game { grid-template-columns: 1fr; overflow: auto; } body { overflow: auto; } #circle { width: 90vw; } }
 </style>
@@ -204,7 +206,7 @@ function drawStory(count) {
 async function replay() {
   replaying = true;
   const room_id = S.room.id;
-  const comicP = call("comic", { room_id }); // fetch while replaying
+  const comicP = call("comic", { room_id }).then((c) => { preloadImgs(c); return c; }); // fetch while replaying
   // kick off the LTX movie as soon as the comic script exists
   const videoP = comicP.then((c) => call("video_start", {
     room_id,
@@ -245,13 +247,23 @@ $("cclose").onclick = () => {
   $("scene").innerHTML = '<div id="cemoji"></div><div id="cline"></div>'; // restore after a video
 };
 
+// Free open-model (Flux) illustrations via Pollinations, no key. Preloaded during replay.
+function preloadImgs(c) {
+  (c.scenes || []).forEach((s, i) => {
+    s.img = `https://image.pollinations.ai/prompt/${encodeURIComponent("funny colourful cartoon illustration, no text: " + s.line)}?width=1280&height=720&nologo=true&seed=${Date.now() % 9999 + i}`;
+    new Image().src = s.img;
+  });
+}
+
 async function playComic(c) {
   if (!c?.scenes?.length) return;
   $("comic").style.display = "grid";
   $("ctitle").textContent = c.title || "";
   for (const s of c.scenes) {
     if ($("comic").style.display === "none") return;
-    $("comic").style.background = /^#[0-9a-f]{3,8}$/i.test(s.bg) ? s.bg : "#221a36";
+    const bg = /^#[0-9a-f]{3,8}$/i.test(s.bg) ? s.bg : "#221a36";
+    $("comic").style.background = s.img ? `linear-gradient(rgba(0,0,0,.15), rgba(0,0,0,.75)), url("${s.img}") center/cover, ${bg}` : bg;
+    $("comic").style.animation = "none"; void $("comic").offsetWidth; $("comic").style.animation = "kenburns 9s ease-out forwards";
     const sc = $("scene"); sc.style.animation = "none"; void sc.offsetWidth; sc.style.animation = "";
     $("cemoji").textContent = s.emoji; $("cline").textContent = s.line;
     await say(s.line);
