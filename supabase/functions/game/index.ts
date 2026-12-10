@@ -51,11 +51,11 @@ async function judge(question: string, story: string, word: string): Promise<num
       headers: { "x-goog-api-key": Deno.env.get("GEMINI_API_KEY")!, "Content-Type": "application/json" },
       body: JSON.stringify({
         model: "gemini-decision-1",
-        input: `Question: ${question}\nStory so far: ${story || "(empty)"}\nNew word: ${word}`,
+        input: `Question: ${question}\nStory so far: ${story}\nNew word: ${word}\nCandidate sentence: ${`${story} ${word}`.trim()}`,
         questions: {
           fits: {
             type: "noul",
-            instructions: "Is the new word a real word that could sensibly continue the story so far as an answer to the question? Silly is fine; gibberish or random unrelated words are not.",
+            instructions: "Read the candidate sentence. Is it a grammatical, coherent start of a story where the last word fits naturally after the words before it? Silly or absurd meaning is fine. Ungrammatical word salad, random unrelated words, or gibberish is not.",
           },
         },
       }),
