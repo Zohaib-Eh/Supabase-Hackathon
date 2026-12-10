@@ -132,6 +132,29 @@ Deno.serve(async (req) => {
     return json({ ok: true });
   }
 
+  if (action === "comic") {
+    const { data: ws } = await db.from("words").select("word").eq("room_id", room.id).order("id");
+    const story = ws!.map((w) => w.word).join(" ");
+    try {
+      const r = await timed("https://api.mistral.ai/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${Deno.env.get("MISTRAL_API_KEY")}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "mistral-small-latest",
+          response_format: { type: "json_object" },
+          messages: [{
+            role: "user",
+            content: `A party wrote this chaotic one-word-at-a-time story answering "${room.question}":\n"${story}"\n` +
+              `Turn it into a funny 4-scene animated comic. Return JSON {"title": string, "scenes": [{"emoji": "2-4 emoji showing the scene", "bg": "a dark hex colour", "line": "one dramatic narrator sentence, max 18 words"}]}. Stay faithful to the story's words.`,
+          }],
+        }),
+      }, 12000);
+      return json(JSON.parse((await r.json()).choices[0].message.content));
+    } catch (_) {
+      return json({ title: "The Story", scenes: [{ emoji: "📜✨", bg: "#221a36", line: story }] });
+    }
+  }
+
   if (action === "tick") {
     if (room.status !== "playing") return json({ stage: 0 });
     const stage = stageFor(await fuseLeft(room.id), FUSE_MS);

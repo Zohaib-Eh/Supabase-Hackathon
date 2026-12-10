@@ -45,6 +45,14 @@
   #boom p { font-size: 4vw; font-weight: 900; color: #fff; margin: 0; }
   @keyframes flash { 0% { opacity: 1; transform: scale(.2) } 15% { transform: scale(1.1) } 70% { opacity: 1 } 100% { opacity: 0; transform: scale(1) } }
   #over { display: none; text-align: center; }
+  #comic { position: fixed; inset: 0; display: none; place-items: center; z-index: 7; text-align: center; padding: 16px; transition: background .8s; }
+  #comic h2 { position: absolute; top: 4vh; left: 0; right: 0; margin: 0; font-size: clamp(24px, 4vw, 56px); font-weight: 900; color: #ffd60a; }
+  #cemoji { font-size: clamp(90px, 18vw, 260px); animation: bounce 1s ease-in-out infinite alternate; }
+  #cline { font-size: clamp(22px, 3.4vw, 52px); font-weight: 900; max-width: 1100px; margin: 3vh auto 0; animation: pop .5s; }
+  #comic .scene { animation: slidein .6s cubic-bezier(.3,1.4,.5,1); }
+  @keyframes bounce { from { transform: translateY(0) rotate(-4deg) } to { transform: translateY(-24px) rotate(4deg) } }
+  @keyframes slidein { from { transform: translateX(60vw) rotate(10deg); opacity: 0 } }
+  #comic button { position: absolute; bottom: 4vh; right: 4vw; background: #3a2f57; }
   @media (max-width: 800px) { #game { grid-template-columns: 1fr; overflow: auto; } body { overflow: auto; } #circle { width: 90vw; } }
 </style>
 </head>
@@ -73,6 +81,7 @@
   </div>
 </div>
 <div id="nope"><div>NOPE</div></div>
+<div id="comic"><h2 id="ctitle"></h2><div class="scene" id="scene"><div id="cemoji"></div><div id="cline"></div></div><button id="cclose">Close</button></div>
 <div id="boom"><div><div>BOOM</div><p id="boomname"></p></div></div>
 
 <script type="module">
@@ -194,8 +203,33 @@ function drawStory(count) {
 
 async function replay() {
   replaying = true;
+  const comicP = call("comic", { room_id: S.room.id }); // fetch while replaying
   for (let i = 1; i <= S.words.length; i++) { drawStory(i); beep(600 + i * 20, 0.05, 0.08); await new Promise((r) => setTimeout(r, 450)); }
   replaying = false;
+  playComic(await comicP);
+}
+
+const say = (t) => new Promise((res) => {
+  if (!window.speechSynthesis) return setTimeout(res, 3500);
+  const u = new SpeechSynthesisUtterance(t); u.rate = 1.05; u.pitch = 1.1;
+  u.onend = u.onerror = res; speechSynthesis.speak(u);
+  setTimeout(res, 9000); // safety net
+});
+
+$("cclose").onclick = () => { speechSynthesis?.cancel(); $("comic").style.display = "none"; };
+
+async function playComic(c) {
+  if (!c?.scenes?.length) return;
+  $("comic").style.display = "grid";
+  $("ctitle").textContent = c.title || "";
+  for (const s of c.scenes) {
+    if ($("comic").style.display === "none") return;
+    $("comic").style.background = /^#[0-9a-f]{3,8}$/i.test(s.bg) ? s.bg : "#221a36";
+    const sc = $("scene"); sc.style.animation = "none"; void sc.offsetWidth; sc.style.animation = "";
+    $("cemoji").textContent = s.emoji; $("cline").textContent = s.line;
+    await say(s.line);
+    await new Promise((r) => setTimeout(r, 600));
+  }
 }
 </script>
 </body>
