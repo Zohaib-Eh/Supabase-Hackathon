@@ -267,7 +267,7 @@ $("cclose").onclick = () => {
   $("scene").innerHTML = '<div id="cemoji"></div><div id="cline"></div>'; // restore after a video
 };
 
-// Free open-model (Flux) illustrations via Pollinations, no key. Preloaded during replay.
+// Preload narration audio for each scene during the replay.
 function preloadImgs(c) {
   (c.scenes || []).forEach((s, i) => {
     // ElevenLabs narration, fetched in parallel; falls back to browser voice
