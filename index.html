@@ -103,7 +103,7 @@
 
 <script type="module">
 import QRCode from "https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm";
-import { signIn, call, loadState, subscribe, esc } from "./common.js";
+import { sb, signIn, call, loadState, subscribe, esc } from "./common.js";
 
 const $ = (id) => document.getElementById(id);
 let S = { room: null, players: [], words: [] }, typed = "", online = new Set(), lastHolder = null, stage = 0, replaying = false, prevStatus = null;
@@ -127,7 +127,12 @@ $("host").onclick = async () => {
   ac = new (window.AudioContext || window.webkitAudioContext)();
   $("host").disabled = true;
   await signIn();
-  const r = await call("create");
+  let r;
+  const watch = new URLSearchParams(location.search).get("watch");
+  if (watch) { // spectate an existing room by code
+    const { data } = await sb.from("rooms").select("id,code").eq("code", watch.toUpperCase()).single();
+    r = data ? { room_id: data.id, code: data.code } : { error: "No room " + watch };
+  } else r = await call("create");
   if (r.error) { alert(r.error); $("host").disabled = false; return; }
   const url = `${location.origin}${location.pathname.replace(/[^/]*$/, "")}play.html?code=${r.code}`;
   $("qr").src = await QRCode.toDataURL(url, { margin: 1, width: 400 });
