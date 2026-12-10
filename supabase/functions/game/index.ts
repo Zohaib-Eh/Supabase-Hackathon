@@ -1,0 +1,170 @@
+import { createClient } from "jsr:@supabase/supabase-js@2";
+import { CUTOFF, FUSE_MS, MIN_PLAYERS, firstWord, nextAlive, stageFor } from "./logic.ts";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+const COLORS = ["#ff5d73", "#ffb703", "#4cc9f0", "#80ed99", "#c77dff", "#ff8fab", "#f4a261", "#2ec4b6", "#e9ff70", "#a0c4ff"];
+const FALLBACK_Q = [
+  "Why did the goose quit its job?",
+  "What really happened at grandma's 90th birthday?",
+  "How did the cat become mayor?",
+  "What's the worst thing to say on a first date?",
+  "Why is the fridge humming at 3am?",
+];
+
+const json = (b: unknown, status = 200) =>
+  new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+async function timed(url: string, init: RequestInit, ms = 4000) {
+  return await fetch(url, { ...init, signal: AbortSignal.timeout(ms) });
+}
+
+async function askQuestion(): Promise<string> {
+  try {
+    const r = await timed("https://api.mistral.ai/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${Deno.env.get("MISTRAL_API_KEY")}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "mistral-small-latest",
+        temperature: 1,
+        messages: [{
+          role: "user",
+          content: "Write ONE short, funny, absurd question for a party game where players answer by building a story one word at a time. Max 12 words. Output only the question.",
+        }],
+      }),
+    }, 6000);
+    const q = (await r.json()).choices[0].message.content.trim().replace(/^"|"$/g, "");
+    if (q) return q;
+  } catch (_) { /* fall through */ }
+  return FALLBACK_Q[Math.floor(Math.random() * FALLBACK_Q.length)];
+}
+
+// Returns P(yes). Any failure => accept (1).
+async function judge(question: string, story: string, word: string): Promise<number> {
+  try {
+    const r = await timed("https://generativelanguage.googleapis.com/v1beta/decisions", {
+      method: "POST",
+      headers: { "x-goog-api-key": Deno.env.get("GEMINI_API_KEY")!, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "gemini-decision-1",
+        input: `Question: ${question}\nStory so far: ${story || "(empty)"}\nNew word: ${word}`,
+        questions: {
+          fits: {
+            type: "noul",
+            instructions: "Is the new word a real word that could sensibly continue the story so far as an answer to the question? Silly is fine; gibberish or random unrelated words are not.",
+          },
+        },
+      }),
+    });
+    const p = (await r.json()).answers.fits.noul;
+    return typeof p === "number" ? p : 1;
+  } catch (_) {
+    return 1;
+  }
+}
+
+const setFuse = (room_id: string) =>
+  db.from("fuses").upsert({ room_id, deadline: new Date(Date.now() + FUSE_MS).toISOString() });
+
+async function boom(room: any, typed: string) {
+  const { data: players } = await db.from("players").select("id,seat,alive").eq("room_id", room.id);
+  const w = firstWord(typed);
+  if (w) await db.from("words").insert({ room_id: room.id, player_id: room.holder, word: w, kind: "last" });
+  await db.from("players").update({ alive: false }).eq("id", room.holder);
+  const ps = players!.map((p) => (p.id === room.holder ? { ...p, alive: false } : p));
+  const alive = ps.filter((p) => p.alive);
+  if (alive.length <= 1) {
+    await db.from("rooms").update({ status: "over", winner: alive[0]?.id ?? null, holder: null, stage: 4 }).eq("id", room.id);
+  } else {
+    await db.from("rooms").update({ holder: nextAlive(ps, room.holder), stage: 1 }).eq("id", room.id);
+    await setFuse(room.id);
+  }
+}
+
+async function fuseLeft(room_id: string) {
+  const { data } = await db.from("fuses").select("deadline").eq("room_id", room_id).single();
+  return data ? new Date(data.deadline).getTime() - Date.now() : FUSE_MS;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const { data: { user } } = await db.auth.getUser(req.headers.get("Authorization")!.replace("Bearer ", ""));
+  if (!user) return json({ error: "unauthorized" }, 401);
+  const body = await req.json();
+  const { action } = body;
+
+  if (action === "create") {
+    const code = Array.from({ length: 4 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.floor(Math.random() * 24)]).join("");
+    const { data, error } = await db.from("rooms").insert({ code }).select().single();
+    return error ? json({ error: error.message }, 400) : json({ room_id: data.id, code });
+  }
+
+  if (action === "join") {
+    const { data: room } = await db.from("rooms").select("id").eq("code", String(body.code).toUpperCase().trim()).single();
+    if (!room) return json({ error: "No room with that code" }, 404);
+    const { data: mine } = await db.from("players").select().eq("room_id", room.id).eq("user_id", user.id).maybeSingle();
+    if (mine) return json(mine);
+    const { count } = await db.from("players").select("*", { count: "exact", head: true }).eq("room_id", room.id);
+    const name = String(body.name || "Anon").trim().slice(0, 14);
+    const { data, error } = await db.from("players").insert({
+      room_id: room.id, user_id: user.id, name, seat: count ?? 0, color: COLORS[(count ?? 0) % COLORS.length],
+    }).select().single();
+    return error ? json({ error: error.message }, 400) : json(data);
+  }
+
+  const { data: room } = await db.from("rooms").select().eq("id", body.room_id).single();
+  if (!room) return json({ error: "no room" }, 404);
+  const { data: me } = await db.from("players").select().eq("room_id", room.id).eq("user_id", user.id).maybeSingle();
+
+  if (action === "start") {
+    if (!me || me.seat !== 0) return json({ error: "Only the host can start" }, 403);
+    const { data: ps } = await db.from("players").select("id,seat").eq("room_id", room.id).order("seat");
+    if (ps!.length < MIN_PLAYERS) return json({ error: `Need ${MIN_PLAYERS} players` }, 400);
+    await db.from("words").delete().eq("room_id", room.id);
+    await db.from("players").update({ alive: true }).eq("room_id", room.id);
+    await db.from("rooms").update({ status: "thinking", winner: null, holder: null, question: null }).eq("id", room.id);
+    const question = await askQuestion();
+    await setFuse(room.id);
+    await db.from("rooms").update({ status: "playing", question, holder: ps![0].id, stage: 1 }).eq("id", room.id);
+    return json({ ok: true });
+  }
+
+  if (action === "tick") {
+    if (room.status !== "playing") return json({ stage: 0 });
+    const stage = stageFor(await fuseLeft(room.id), FUSE_MS);
+    if (stage === 4) {
+      await boom(room, body.typed || "");
+      return json({ stage: 4 });
+    }
+    if (stage !== room.stage) await db.from("rooms").update({ stage }).eq("id", room.id);
+    return json({ stage });
+  }
+
+  if (action === "submit") {
+    if (room.status !== "playing" || !me || room.holder !== me.id) return json({ error: "Not your turn" }, 403);
+    const word = firstWord(body.word);
+    if (!word) return json({ ok: false });
+    if ((await fuseLeft(room.id)) <= 0) {
+      await boom(room, word);
+      return json({ ok: false, boom: true });
+    }
+    const { data: ws } = await db.from("words").select("word").eq("room_id", room.id).order("id");
+    const prob = await judge(room.question, ws!.map((w) => w.word).join(" "), word);
+    const accepted = prob >= CUTOFF;
+    await db.from("judgements").insert({ room_id: room.id, player_id: me.id, word, prob, accepted });
+    if (!accepted) return json({ ok: false, prob });
+    // re-check holder hasn't changed (tick may have exploded during judging)
+    const { data: now } = await db.from("rooms").select("holder,status").eq("id", room.id).single();
+    if (now!.holder !== me.id || now!.status !== "playing") return json({ ok: false, boom: true });
+    await db.from("words").insert({ room_id: room.id, player_id: me.id, word });
+    const { data: ps } = await db.from("players").select("id,seat,alive").eq("room_id", room.id);
+    await db.from("rooms").update({ holder: nextAlive(ps!, me.id), stage: 1 }).eq("id", room.id);
+    await setFuse(room.id);
+    return json({ ok: true, prob });
+  }
+
+  return json({ error: "bad action" }, 400);
+});
