@@ -5,28 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Tick Tock Talk · Join</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💣</text></svg>">
+<meta name="theme-color" content="#141414">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
-<style>
-  .card { background: var(--fg) !important; color: var(--ink); }
-  .big { font-family: "Bungee", sans-serif; font-weight: 400; text-shadow: 2px 2px 0 var(--ink); }
-  #q2 { background: var(--pink) !important; color: var(--fg); text-shadow: 1px 1px 0 var(--ink); }
-  body { padding: 16px; }
-  .view { display: none; flex-direction: column; gap: 14px; max-width: 480px; margin: 0 auto; min-height: calc(100% - 32px); justify-content: center; text-align: center; }
-  .big { font-size: 28px; font-weight: 900; }
-  .card { background: var(--card); border-radius: 16px; padding: 14px; }
-  #turn.flash { animation: fl .5s 3; }
-  @keyframes fl { 50% { background: var(--hot); } }
-  #word { font-size: 34px; text-align: center; font-weight: 900; }
-  #send { font-size: 26px; padding: 20px; }
-  #msg { min-height: 1.4em; font-weight: 800; color: #ff2e2e; }
-  .bombicon { font-size: 90px; }
-</style>
 </head>
-<body>
+<body class="phone">
 <div class="view" id="v-join" style="display:flex">
-  <div class="logo">Tick Tock <span>Talk</span> 💣</div>
+  <div class="logo">Tick Tock <span>Talk</span></div>
+  <p class="deck">Pass the bomb. Add one word.</p>
   <input id="name" placeholder="Your name" maxlength="14" autocomplete="off">
   <input id="code" placeholder="Room code" maxlength="4" autocapitalize="characters" autocomplete="off">
   <button id="join">Join</button>
@@ -50,7 +38,7 @@
 <div class="view" id="v-turn">
   <div class="bombicon shake">💣</div>
   <div class="big">YOUR TURN!</div>
-  <div class="card" id="q2" style="font-weight:800"></div>
+  <div class="card" id="q2"></div>
   <div class="muted" id="tail2"></div>
   <input id="word" placeholder="one word" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="send">
   <button id="send">SEND</button>
