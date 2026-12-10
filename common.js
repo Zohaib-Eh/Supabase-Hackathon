@@ -1,8 +1,8 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm";
 
 // Public values (anon key is safe in the browser; RLS blocks writes).
-export const SUPABASE_URL = "__SUPABASE_URL__";
-const ANON_KEY = "__ANON_KEY__";
+export const SUPABASE_URL = "https://qqeevqtxvmdrgnultqah.supabase.co";
+const ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxZWV2cXR4dm1kcmdudWx0cWFoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MjU1ODQsImV4cCI6MjExMjUwMTU4NH0.C7od6RVZuA_rf6CrbkwUIhP_pU7zVq45ToVJndgKhOI";
 
 // sessionStorage: each tab = its own anonymous player (handy for testing).
 export const sb = createClient(SUPABASE_URL, ANON_KEY, { auth: { storage: sessionStorage } });
