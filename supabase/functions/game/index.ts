@@ -51,11 +51,15 @@ async function judge(question: string, story: string, word: string): Promise<num
       headers: { "x-goog-api-key": Deno.env.get("GEMINI_API_KEY")!, "Content-Type": "application/json" },
       body: JSON.stringify({
         model: "gemini-decision-1",
-        input: `Question: ${question}\nStory so far: ${story}\nNew word: ${word}\nCandidate sentence: ${`${story} ${word}`.trim()}`,
+        input: story
+          ? `Question: ${question}\nStory so far: ${story}\nNew word: ${word}\nCandidate sentence: ${story} ${word}`
+          : `Question: ${question}\nNew word: ${word}`,
         questions: {
           fits: {
             type: "noul",
-            instructions: "Read the candidate sentence. Is it a grammatical, coherent start of a story where the last word fits naturally after the words before it? Silly or absurd meaning is fine. Ungrammatical word salad, random unrelated words, or gibberish is not.",
+            instructions: story
+              ? "Read the candidate sentence. Is it a grammatical, coherent start of a story where the last word fits naturally after the words before it? Silly or absurd meaning is fine. Ungrammatical word salad, random unrelated words, or gibberish is not."
+              : "Is the new word a real word that could be the first word of a funny story answering the question? Any real noun, verb, adjective, name or opener is fine. Gibberish or non-words are not.",
           },
         },
       }),
@@ -224,7 +228,8 @@ Deno.serve(async (req) => {
       await boom(room, word);
       return json({ ok: false, boom: true });
     }
-    const { data: ws } = await db.from("words").select("word").eq("room_id", room.id).order("id");
+    // judge only accepted words; a boomed player's half-typed "last words" don't count
+    const { data: ws } = await db.from("words").select("word").eq("room_id", room.id).eq("kind", "ok").order("id");
     const prob = await judge(room.question, ws!.map((w) => w.word).join(" "), word);
     const accepted = prob >= CUTOFF;
     await db.from("judgements").insert({ room_id: room.id, player_id: me.id, word, prob, accepted });
