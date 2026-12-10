@@ -172,7 +172,7 @@ function render() {
   players.forEach((p, i) => {
     const a = (i / n) * Math.PI * 2 - Math.PI / 2, x = 50 + 42 * Math.cos(a), y = 50 + 42 * Math.sin(a);
     const el = document.createElement("div");
-    el.className = "seat" + (p.alive ? "" : " dead") + (online.has(p.id) ? "" : " off");
+    el.className = "seat" + (p.alive ? "" : " dead") + (online.size && !online.has(p.id) ? " off" : "");
     el.style.left = x + "%"; el.style.top = y + "%";
     el.innerHTML = `<div class="dot" style="background:${p.color}">${p.alive ? (p.seat === 0 ? "👑" : "") : "💀"}</div>${esc(p.name)}`;
     $("circle").appendChild(el);
