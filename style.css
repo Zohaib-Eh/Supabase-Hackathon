@@ -1,12 +1,37 @@
-:root { --bg: #14101f; --fg: #f6f1ff; --muted: #9a8fb5; --hot: #ff5d2e; --card: #221a36; }
+:root {
+  --bg: #1d1147; --ink: #0d0820; --fg: #fff6e6; --muted: #b9a9e8;
+  --hot: #ff6b2c; --spark: #ffd23f; --pink: #ff4fa3; --card: #2c1d66;
+}
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
-button { font: inherit; font-weight: 800; border: 0; border-radius: 14px; padding: 14px 22px; background: var(--hot); color: #fff; cursor: pointer; }
-button:disabled { opacity: .4; }
-input { font: inherit; font-size: 22px; padding: 14px; border-radius: 14px; border: 2px solid #3a2f57; background: #0d0a16; color: var(--fg); width: 100%; }
-h1 { margin: 0; letter-spacing: -1px; }
+html, body { margin: 0; height: 100%; color: var(--fg); font-family: "Nunito", system-ui, -apple-system, sans-serif; font-weight: 700; }
+body {
+  background: var(--bg);
+  background-image: radial-gradient(ellipse at 50% 35%, #3b2391 0%, var(--bg) 55%, #120a30 100%);
+  background-attachment: fixed;
+}
+button {
+  font-family: "Bungee", "Nunito", sans-serif; font-size: 20px; letter-spacing: .5px;
+  border: 3px solid var(--ink); border-radius: 16px; padding: 14px 24px;
+  background: var(--hot); color: var(--fg); cursor: pointer;
+  box-shadow: 0 6px 0 var(--ink); transition: transform .08s, box-shadow .08s;
+}
+button:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--spark); outline-offset: 3px; }
+button:disabled { opacity: .45; cursor: default; }
+input {
+  font: inherit; font-size: 22px; font-weight: 800; padding: 14px 16px; width: 100%;
+  border-radius: 16px; border: 3px solid var(--ink); background: var(--fg); color: var(--ink);
+  box-shadow: inset 0 4px 0 rgba(13,8,32,.12);
+}
+input::placeholder { color: #8d7fb5; }
+h1 { margin: 0; }
 .muted { color: var(--muted); }
-.logo { font-weight: 900; font-size: clamp(28px, 5vw, 56px); }
-.logo span { color: var(--hot); }
+.logo {
+  font-family: "Bungee", sans-serif; font-weight: 400; font-size: clamp(30px, 5vw, 60px); line-height: 1;
+  color: var(--spark); text-shadow: 3px 3px 0 var(--ink), 6px 6px 0 var(--hot);
+}
+.logo span { color: var(--pink); }
+.card { border: 3px solid var(--ink); box-shadow: 0 6px 0 var(--ink); }
 @keyframes shake { 0%,100% { transform: translate(0) } 25% { transform: translate(-6px, 3px) rotate(-4deg) } 75% { transform: translate(6px, -3px) rotate(4deg) } }
 .shake { animation: shake .15s infinite; }
+@media (prefers-reduced-motion: reduce) { .shake { animation: none; } }
