@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tick Tock Talk</title>
+<meta name="description" content="Pass the bomb, add one word to the story. An AI judge stamps nonsense NOPE. Last one standing wins. A phone-controlled party game.">
+<meta property="og:title" content="Tick Tock Talk">
+<meta property="og:description" content="Pass the bomb, add one word to the story. Last one standing wins.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💣</text></svg>">
+<link rel="stylesheet" href="style.css">
+<style>
+  body { overflow: hidden; }
+  #intro { height: 100%; display: grid; place-items: center; text-align: center; padding: 16px; }
+  #intro p { max-width: 560px; font-size: 20px; }
+  #game { display: none; height: 100%; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; padding: 24px; }
+  #left { position: relative; }
+  #circle { position: relative; width: min(44vw, 80vh); aspect-ratio: 1; margin: auto; }
+  .seat { position: absolute; transform: translate(-50%, -50%); text-align: center; font-weight: 800; font-size: clamp(14px, 1.6vw, 22px); transition: .3s; }
+  .seat .dot { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 6px; display: grid; place-items: center; font-size: 28px; color: #14101f; }
+  .seat.dead { opacity: .25; filter: grayscale(1); }
+  .seat.off .dot { outline: 3px dashed var(--muted); }
+  #bomb { position: absolute; font-size: 72px; transform: translate(-50%, -50%); transition: left .45s cubic-bezier(.5,1.6,.5,1), top .45s cubic-bezier(.5,1.6,.5,1); pointer-events: none; }
+  #fuse { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; }
+  #fuseline { width: 180px; height: 10px; border-radius: 6px; background: #3a2f57; margin: 0 auto; position: relative; overflow: visible; }
+  #spark { position: absolute; top: 50%; width: 22px; height: 22px; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(#fff, #ffd60a 40%, #ff5d2e 70%, transparent); transition: left 1s linear; }
+  .s2 #fuseline { background: #ff9e3d; box-shadow: 0 0 20px #ff9e3d; }
+  .s3 #fuseline { background: #ff2e2e; box-shadow: 0 0 40px #ff2e2e; }
+  #holdername { font-size: 26px; font-weight: 900; margin-top: 14px; }
+  #typing { font-size: clamp(28px, 4vw, 56px); font-weight: 900; min-height: 1.2em; color: #ffd60a; letter-spacing: 2px; }
+  #right { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+  #q { font-size: clamp(22px, 2.6vw, 38px); font-weight: 900; line-height: 1.15; }
+  #story { flex: 1; overflow: auto; background: var(--card); border-radius: 20px; padding: 20px; font-size: clamp(22px, 2.4vw, 36px); line-height: 1.5; font-weight: 700; }
+  #story .last { text-decoration: line-through wavy; opacity: .75; }
+  #story .w { animation: pop .3s; display: inline-block; margin-right: .3em; }
+  @keyframes pop { from { transform: scale(2); opacity: 0 } }
+  #lobby { display: flex; gap: 32px; align-items: center; }
+  #qr { background: #fff; padding: 10px; border-radius: 16px; width: 200px; }
+  #code { font-size: 72px; font-weight: 900; letter-spacing: 8px; color: var(--hot); }
+  #nope { position: fixed; inset: 0; display: none; place-items: center; pointer-events: none; z-index: 5; }
+  #nope div { font-size: 22vw; font-weight: 900; color: #ff2e2e; border: 1.5vw solid #ff2e2e; padding: 0 4vw; border-radius: 3vw; transform: rotate(-14deg); animation: stamp .35s ease-out; background: rgba(20,16,31,.6); }
+  @keyframes stamp { from { transform: rotate(-14deg) scale(3); opacity: 0 } }
+  #boom { position: fixed; inset: 0; display: none; place-items: center; z-index: 6; background: radial-gradient(circle, #fff 0%, #ffd60a 20%, #ff5d2e 45%, rgba(20,16,31,.95) 75%); animation: flash 1.4s ease-out forwards; text-align: center; }
+  #boom div { font-size: 14vw; font-weight: 900; color: #14101f; }
+  #boom p { font-size: 4vw; font-weight: 900; color: #fff; margin: 0; }
+  @keyframes flash { 0% { opacity: 1; transform: scale(.2) } 15% { transform: scale(1.1) } 70% { opacity: 1 } 100% { opacity: 0; transform: scale(1) } }
+  #over { display: none; text-align: center; }
+  @media (max-width: 800px) { #game { grid-template-columns: 1fr; overflow: auto; } body { overflow: auto; } #circle { width: 90vw; } }
+</style>
+</head>
+<body>
+<div id="intro">
+  <div>
+    <div class="logo">Tick Tock <span>Talk</span> 💣</div>
+    <p class="muted">Put this on the big screen. Everyone joins from their phone, then passes the bomb, adding one word at a time to a story. Nonsense gets a NOPE. If the fuse runs out, you're out.</p>
+    <button id="host">Host a game on this screen</button>
+  </div>
+</div>
+
+<div id="game">
+  <div id="left">
+    <div id="circle"><div id="fuse"><div id="fuseline"><div id="spark"></div></div><div id="holdername"></div><div id="typing"></div></div><div id="bomb">💣</div></div>
+  </div>
+  <div id="right">
+    <div class="logo">Tick Tock <span>Talk</span></div>
+    <div id="lobby">
+      <img id="qr" alt="QR code to join">
+      <div><div class="muted">Scan or go to</div><div id="joinurl" style="font-weight:800"></div><div class="muted">code</div><div id="code"></div><div class="muted" id="lobbyhint">Waiting for players… host starts from their phone</div></div>
+    </div>
+    <div id="q"></div>
+    <div id="over"><div class="logo">🏆 <span id="winner"></span> wins!</div></div>
+    <div id="story"></div>
+  </div>
+</div>
+<div id="nope"><div>NOPE</div></div>
+<div id="boom"><div><div>BOOM</div><p id="boomname"></p></div></div>
+
+<script type="module">
+import QRCode from "https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm";
+import { signIn, call, loadState, subscribe, esc } from "./common.js";
+
+const $ = (id) => document.getElementById(id);
+let S = { room: null, players: [], words: [] }, typed = "", online = new Set(), lastHolder = null, stage = 0, replaying = false, prevStatus = null;
+let ac, dead = null;
+
+function beep(freq = 880, dur = 0.06, vol = 0.15) {
+  if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.value = freq; g.gain.value = vol;
+  o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
+}
+function boomSound() {
+  if (!ac) return;
+  const len = ac.sampleRate * 1.2, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+  const s = ac.createBufferSource(), g = ac.createGain(); g.gain.value = 0.8;
+  s.buffer = buf; s.connect(g).connect(ac.destination); s.start();
+}
+
+$("host").onclick = async () => {
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+  $("host").disabled = true;
+  await signIn();
+  const r = await call("create");
+  if (r.error) { alert(r.error); $("host").disabled = false; return; }
+  const url = `${location.origin}${location.pathname.replace(/[^/]*$/, "")}play.html?code=${r.code}`;
+  $("qr").src = await QRCode.toDataURL(url, { margin: 1, width: 400 });
+  $("joinurl").textContent = url.replace(/^https?:\/\//, "").replace(/\?.*/, "");
+  $("code").textContent = r.code;
+  $("intro").style.display = "none"; $("game").style.display = "grid";
+  start(r.room_id);
+};
+
+async function start(room_id) {
+  const refresh = async () => { S = await loadState(room_id); render(); };
+  const ch = subscribe(room_id, refresh);
+  ch.on("broadcast", { event: "typing" }, ({ payload }) => {
+    if (payload.player_id === S.room?.holder) { typed = payload.text; $("typing").textContent = typed; }
+  }).on("broadcast", { event: "nope" }, () => {
+    $("nope").style.display = "grid"; $("nope").innerHTML = "<div>NOPE</div>"; beep(160, 0.4, 0.3);
+    setTimeout(() => ($("nope").style.display = "none"), 1100);
+  }).on("presence", { event: "sync" }, () => {
+    online = new Set(Object.values(ch.presenceState()).flat().map((p) => p.player_id));
+    render();
+  }).subscribe();
+  await refresh();
+  setInterval(async () => {
+    if (S.room?.status !== "playing") return;
+    const r = await call("tick", { room_id, typed });
+    if (r.stage && r.stage < 4) stage = r.stage;
+    renderFuse();
+  }, 1000);
+  // ticking sound, faster in last stage
+  (function tickLoop() {
+    if (S.room?.status === "playing" && stage) beep(stage === 3 ? 1400 : 900, 0.04, stage === 3 ? 0.2 : 0.08);
+    setTimeout(tickLoop, stage === 3 ? 180 : stage === 2 ? 450 : 800);
+  })();
+}
+
+function explode(holder) {
+  $("boomname").textContent = holder ? `${holder.name} is out!` : "";
+  $("boom").style.display = "none"; void $("boom").offsetWidth; $("boom").style.display = "grid";
+  boomSound();
+  setTimeout(() => ($("boom").style.display = "none"), 1400);
+}
+
+function renderFuse() {
+  const left = $("left");
+  left.classList.remove("s1", "s2", "s3"); left.classList.add("s" + stage);
+  $("spark").style.left = ({ 1: "85%", 2: "50%", 3: "12%" })[stage] || "100%";
+  $("bomb").classList.toggle("shake", stage === 3);
+}
+
+function render() {
+  const { room, players, words } = S;
+  if (!room) return;
+  if (room.holder !== lastHolder) { typed = ""; $("typing").textContent = ""; stage = room.holder ? 1 : 0; lastHolder = room.holder; renderFuse(); }
+  const nowDead = new Set(players.filter((p) => !p.alive).map((p) => p.id));
+  if (dead) players.filter((p) => nowDead.has(p.id) && !dead.has(p.id)).forEach(explode);
+  dead = nowDead;
+  const n = players.length || 1;
+  $("circle").querySelectorAll(".seat").forEach((e) => e.remove());
+  players.forEach((p, i) => {
+    const a = (i / n) * Math.PI * 2 - Math.PI / 2, x = 50 + 42 * Math.cos(a), y = 50 + 42 * Math.sin(a);
+    const el = document.createElement("div");
+    el.className = "seat" + (p.alive ? "" : " dead") + (online.has(p.id) ? "" : " off");
+    el.style.left = x + "%"; el.style.top = y + "%";
+    el.innerHTML = `<div class="dot" style="background:${p.color}">${p.alive ? (p.seat === 0 ? "👑" : "") : "💀"}</div>${esc(p.name)}`;
+    $("circle").appendChild(el);
+    if (p.id === room.holder) { $("bomb").style.left = (50 + 26 * Math.cos(a)) + "%"; $("bomb").style.top = (50 + 26 * Math.sin(a)) + "%"; }
+  });
+  const holder = players.find((p) => p.id === room.holder);
+  const playing = room.status === "playing";
+  $("bomb").style.display = playing ? "block" : "none";
+  $("fuse").style.visibility = playing ? "visible" : "hidden";
+  $("holdername").innerHTML = holder ? `<span style="color:${holder.color}">${esc(holder.name)}</span> is holding the bomb` : "";
+  $("lobby").style.display = room.status === "lobby" ? "flex" : "none";
+  $("lobbyhint").textContent = players.length < 3 ? `Waiting for players (${players.length}/3 minimum)…` : `${players[0].name} can start from their phone!`;
+  $("q").textContent = room.status === "thinking" ? "🤔 Thinking of a question…" : room.question || "";
+  $("over").style.display = room.status === "over" ? "block" : "none";
+  const w = players.find((p) => p.id === room.winner);
+  $("winner").textContent = w ? w.name : "Nobody";
+  if (room.status === "over" && prevStatus === "playing") replay();
+  prevStatus = room.status;
+  if (!replaying) drawStory(words.length);
+}
+
+function drawStory(count) {
+  const color = Object.fromEntries(S.players.map((p) => [p.id, p.color]));
+  $("story").innerHTML = S.words.slice(0, count).map((w) =>
+    `<span class="w ${w.kind === "last" ? "last" : ""}" style="color:${color[w.player_id]}">${esc(w.word)}</span>`).join("") || '<span class="muted">The story starts here…</span>';
+  $("story").scrollTop = 1e9;
+}
+
+async function replay() {
+  replaying = true;
+  for (let i = 1; i <= S.words.length; i++) { drawStory(i); beep(600 + i * 20, 0.05, 0.08); await new Promise((r) => setTimeout(r, 450)); }
+  replaying = false;
+}
+</script>
+</body>
+</html>

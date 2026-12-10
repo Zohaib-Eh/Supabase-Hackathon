@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Tick Tock Talk · Join</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💣</text></svg>">
+<link rel="stylesheet" href="style.css">
+<style>
+  body { padding: 16px; }
+  .view { display: none; flex-direction: column; gap: 14px; max-width: 480px; margin: 0 auto; min-height: calc(100% - 32px); justify-content: center; text-align: center; }
+  .big { font-size: 28px; font-weight: 900; }
+  .card { background: var(--card); border-radius: 16px; padding: 14px; }
+  #turn.flash { animation: fl .5s 3; }
+  @keyframes fl { 50% { background: var(--hot); } }
+  #word { font-size: 34px; text-align: center; font-weight: 900; }
+  #send { font-size: 26px; padding: 20px; }
+  #msg { min-height: 1.4em; font-weight: 800; color: #ff2e2e; }
+  .bombicon { font-size: 90px; }
+</style>
+</head>
+<body>
+<div class="view" id="v-join" style="display:flex">
+  <div class="logo">Tick Tock <span>Talk</span> 💣</div>
+  <input id="name" placeholder="Your name" maxlength="14" autocomplete="off">
+  <input id="code" placeholder="Room code" maxlength="4" autocapitalize="characters" autocomplete="off">
+  <button id="join">Join</button>
+  <div id="jerr" class="muted"></div>
+</div>
+
+<div class="view" id="v-lobby">
+  <div class="big">You're in, <span id="me"></span>!</div>
+  <div class="muted" id="lobbytxt">Waiting for the host to start…</div>
+  <button id="start" style="display:none">START</button>
+  <div id="serr" class="muted"></div>
+</div>
+
+<div class="view" id="v-wait">
+  <div class="bombicon">⏳</div>
+  <div class="big" id="waittxt"></div>
+  <div class="card muted" id="q1"></div>
+  <div class="card" id="tail1"></div>
+</div>
+
+<div class="view" id="v-turn">
+  <div class="bombicon shake">💣</div>
+  <div class="big">YOUR TURN!</div>
+  <div class="card" id="q2" style="font-weight:800"></div>
+  <div class="muted" id="tail2"></div>
+  <input id="word" placeholder="one word" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="send">
+  <button id="send">SEND</button>
+  <div id="msg"></div>
+</div>
+
+<div class="view" id="v-dead">
+  <div class="bombicon">💀</div>
+  <div class="big">BOOM! You're out.</div>
+  <div class="muted">Watch the big screen. Your last words live on.</div>
+</div>
+
+<div class="view" id="v-over">
+  <div class="bombicon">🏆</div>
+  <div class="big" id="wintxt"></div>
+  <div class="muted">Story's on the big screen.</div>
+  <button id="again" style="display:none">PLAY AGAIN</button>
+</div>
+
+<script type="module">
+import { signIn, call, loadState, subscribe, esc } from "./common.js";
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+$("code").value = params.get("code") || "";
+$("name").value = localStorage.getItem("ttt-name") || "";
+let me, ch, S = { room: null, players: [], words: [] }, wasHolder = false, busy = false;
+
+const show = (v) => document.querySelectorAll(".view").forEach((e) => (e.style.display = e.id === v ? "flex" : "none"));
+
+$("join").onclick = async () => {
+  const name = $("name").value.trim(), code = $("code").value.trim();
+  if (!name || code.length !== 4) { $("jerr").textContent = "Enter your name and the 4-letter code"; return; }
+  try { localStorage.setItem("ttt-name", name); } catch {}
+  $("join").disabled = true;
+  await signIn();
+  const r = await call("join", { name, code });
+  $("join").disabled = false;
+  if (r.error) { $("jerr").textContent = r.error; return; }
+  me = r;
+  $("me").textContent = me.name;
+  const refresh = async () => { S = await loadState(me.room_id); render(); };
+  ch = subscribe(me.room_id, refresh);
+  ch.subscribe((s) => { if (s === "SUBSCRIBED") ch.track({ player_id: me.id }); });
+  await refresh();
+};
+
+$("start").onclick = $("again").onclick = async (e) => {
+  e.target.disabled = true;
+  const r = await call("start", { room_id: me.room_id });
+  e.target.disabled = false;
+  if (r.error) $("serr").textContent = r.error;
+};
+
+$("word").addEventListener("input", () => {
+  const v = $("word").value.replace(/\s+/g, "");
+  if (v !== $("word").value) $("word").value = v;
+  ch?.send({ type: "broadcast", event: "typing", payload: { player_id: me.id, text: v } });
+});
+$("word").addEventListener("keydown", (e) => { if (e.key === "Enter") $("send").click(); });
+
+$("send").onclick = async () => {
+  const word = $("word").value.trim();
+  if (!word || busy) return;
+  busy = true; $("send").disabled = true; $("msg").textContent = "⚖️ judging…"; $("msg").style.color = "var(--muted)";
+  const r = await call("submit", { room_id: me.room_id, word });
+  busy = false; $("send").disabled = false; $("msg").style.color = "";
+  if (r.ok) { $("word").value = ""; $("msg").textContent = ""; return; }
+  if (r.boom || r.error) { $("msg").textContent = ""; return; }
+  ch.send({ type: "broadcast", event: "nope", payload: { word } });
+  navigator.vibrate?.([80, 40, 80]);
+  $("msg").textContent = `NOPE! "${word}" doesn't fit. Try again!`;
+  $("word").value = ""; $("word").focus();
+  ch.send({ type: "broadcast", event: "typing", payload: { player_id: me.id, text: "" } });
+};
+
+function render() {
+  const { room, players, words } = S;
+  if (!room) return;
+  const mine = players.find((p) => p.id === me.id) || me;
+  const host = mine.seat === 0;
+  const tail = words.slice(-6).map((w) => esc(w.word)).join(" ");
+  const story = tail ? `…${tail}` : '<span class="muted">Story starts with you…</span>';
+  const isHolder = room.status === "playing" && room.holder === me.id;
+  if (room.status === "lobby") {
+    show("v-lobby");
+    $("start").style.display = host ? "block" : "none";
+    $("lobbytxt").textContent = host
+      ? (players.length < 3 ? `You're the host 👑 Need ${3 - players.length} more player(s)…` : `You're the host 👑 ${players.length} players ready!`)
+      : "Waiting for the host to start…";
+    $("start").disabled = players.length < 3;
+  } else if (room.status === "thinking") {
+    show("v-wait"); $("waittxt").textContent = "🤔 Thinking of a question…"; $("q1").textContent = ""; $("tail1").innerHTML = "";
+  } else if (room.status === "over") {
+    const w = players.find((p) => p.id === room.winner);
+    show("v-over");
+    $("wintxt").textContent = w?.id === me.id ? "YOU WIN! 🎉" : `${w ? w.name : "Nobody"} wins!`;
+    $("again").style.display = host ? "block" : "none";
+  } else if (!mine.alive) {
+    show("v-dead");
+  } else if (isHolder) {
+    show("v-turn");
+    $("q2").textContent = room.question; $("tail2").innerHTML = story;
+    if (!wasHolder) {
+      $("word").value = ""; $("msg").textContent = "";
+      navigator.vibrate?.(300);
+      $("v-turn").classList.remove("flash"); void $("v-turn").offsetWidth; $("v-turn").classList.add("flash");
+      $("word").focus();
+    }
+  } else {
+    const h = players.find((p) => p.id === room.holder);
+    show("v-wait");
+    $("waittxt").innerHTML = h ? `💣 is with <span style="color:${h.color}">${esc(h.name)}</span>` : "";
+    $("q1").textContent = room.question || ""; $("tail1").innerHTML = story;
+  }
+  wasHolder = isHolder;
+}
+</script>
+</body>
+</html>
